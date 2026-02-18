@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Калькулятор пулов ликвидности</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --card: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --red: #f85149;
+    --orange: #d29922;
+    --purple: #bc8cff;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 20px;
+    max-width: 800px;
+    margin: 0 auto;
+    line-height: 1.5;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 8px;
+    font-size: 1.6em;
+    background: linear-gradient(90deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--muted);
+    margin-bottom: 24px;
+    font-size: 0.9em;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 1.1em;
+    margin-bottom: 16px;
+    color: var(--accent);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field.full { grid-column: 1 / -1; }
+  label {
+    font-size: 0.85em;
+    color: var(--muted);
+  }
+  input[type="number"], input[type="text"] {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    color: var(--text);
+    font-size: 1em;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus {
+    border-color: var(--accent);
+  }
+  .slider-container {
+    padding: 8px 0;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+  .slider-value {
+    font-size: 1.4em;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--border);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+    border: 2px solid var(--bg);
+  }
+  .range-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .results-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .result-box {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+  }
+  .result-box.full { grid-column: 1 / -1; }
+  .result-box .label {
+    font-size: 0.8em;
+    color: var(--muted);
+    margin-bottom: 4px;
+  }
+  .result-box .value {
+    font-size: 1.3em;
+    font-weight: 700;
+  }
+  .result-box .sub {
+    font-size: 0.8em;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+  .neutral { color: var(--orange); }
+  .warning { color: var(--orange); }
+
+  .bar-container {
+    margin-top: 12px;
+  }
+  .bar-bg {
+    height: 32px;
+    background: var(--bg);
+    border-radius: 8px;
+    display: flex;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+  .bar-a {
+    background: linear-gradient(90deg, #f85149, #f8714988);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8em;
+    font-weight: 600;
+    transition: width 0.3s;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .bar-b {
+    background: linear-gradient(90deg, #58a6ff88, #58a6ff);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8em;
+    font-weight: 600;
+    transition: width 0.3s;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .bar-labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.8em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .scenario {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .scenario-box {
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    border: 1px solid var(--border);
+  }
+  .scenario-box .title {
+    font-size: 0.75em;
+    color: var(--muted);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .scenario-box .val {
+    font-size: 1.1em;
+    font-weight: 700;
+  }
+  .scenario-box .detail {
+    font-size: 0.75em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  .fee-section {
+    margin-top: 8px;
+  }
+
+  .mode-switch {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+  .mode-btn {
+    flex: 1;
+    padding: 10px;
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg);
+    color: var(--muted);
+    font-size: 0.9em;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .mode-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: rgba(88,166,255,0.08);
+  }
+  .mode-btn:hover:not(.active) {
+    border-color: var(--muted);
+    color: var(--text);
+  }
+  .hidden { display: none !important; }
+
+  .info-text {
+    font-size: 0.85em;
+    color: var(--muted);
+    line-height: 1.6;
+    padding: 12px;
+    background: var(--bg);
+    border-radius: 8px;
+    border-left: 3px solid var(--accent);
+  }
+
+  @media (max-width: 500px) {
+    .grid, .results-grid, .scenario { grid-template-columns: 1fr; }
+    .scenario { grid-template-columns: 1fr 1fr; }
+    body { padding: 12px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>💧 Калькулятор пулов ликвидности</h1>
+<p class="subtitle">Concentrated Liquidity — Uniswap V3 / Аналоги</p>
+
+<div class="card">
+  <h2>📥 Параметры позиции</h2>
+  <div class="mode-switch">
+    <div class="mode-btn active" id="modeStable" onclick="setMode('stable')">🪙 Волатильный + Стабильный</div>
+    <div class="mode-btn" id="modeVolatile" onclick="setMode('volatile')">⚡ Волатильный + Волатильный</div>
+  </div>
+  <div class="grid">
+    <div class="field">
+      <label>Токен A (рисковый)</label>
+      <input type="text" id="tokenA" value="ETH" oninput="calc()">
+    </div>
+    <div class="field">
+      <label>Токен B (стабильный)</label>
+      <input type="text" id="tokenB" value="USDC" oninput="calc()">
+    </div>
+    <div class="field">
+      <label>Кол-во токена A</label>
+      <input type="number" id="amountA" value="0.17" min="0" step="0.01" oninput="calcFromAmounts()">
+    </div>
+    <div class="field">
+      <label>Кол-во токена B</label>
+      <input type="number" id="amountB" value="300" min="0" step="1" oninput="calcFromAmounts()">
+    </div>
+    <div class="field">
+      <label>Сумма вложения ($)</label>
+      <input type="number" id="deposit" value="700" min="0" step="10" oninput="onDepositChange()">
+    </div>
+    <div class="field">
+      <label>💲 Цена входа ($ за токен A)</label>
+      <input type="number" id="entryPrice" value="2353" readonly style="opacity:0.7; cursor:not-allowed;">
+    </div>
+    <div class="field">
+      <label>Нижняя граница ($)</label>
+      <input type="number" id="priceLow" value="2500" min="0.0001" step="10" oninput="calc()">
+    </div>
+    <div class="field">
+      <label>Верхняя граница ($)</label>
+      <input type="number" id="priceHigh" value="3500" min="0.0001" step="10" oninput="calc()">
+    </div>
+    <div class="field">
+      <label>Комиссия пула (%)</label>
+      <input type="number" id="feeRate" value="0.3" min="0" step="0.01" oninput="calc()">
+    </div>
+    <div class="field hidden" id="priceBfield">
+      <label>Цена токена B при входе ($)</label>
+      <input type="number" id="priceBentry" value="60000" min="0.0001" step="100" oninput="calcFromAmounts()">
+    </div>
+    <div class="field full">
+      <label>Соотношение входа</label>
+      <div id="entryRatio" style="font-size:1.1em;font-weight:600;color:var(--accent);margin-top:4px;">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>🎚️ Текущая цена — моделирование</h2>
+  <div class="slider-container">
+    <div class="slider-header">
+      <label>Цена <span id="tokenAName">ETH</span> ($)</label>
+      <span class="slider-value">$<span id="currentPriceDisplay">3000</span></span>
+    </div>
+    <input type="range" id="priceSlider" min="1" max="6000" value="3000" step="1" oninput="onSlider()">
+    <div class="range-labels">
+      <span id="sliderMin">$1</span>
+      <span id="sliderMax">$6000</span>
+    </div>
+  </div>
+  <div class="slider-container hidden" id="sliderBcontainer">
+    <div class="slider-header">
+      <label>Цена <span id="tokenBName2">BTC</span> ($)</label>
+      <span class="slider-value">$<span id="currentPriceBDisplay">60000</span></span>
+    </div>
+    <input type="range" id="priceBSlider" min="1" max="120000" value="60000" step="10" oninput="onSlider()">
+    <div class="range-labels">
+      <span id="sliderBMin">$1</span>
+      <span id="sliderBMax">$120000</span>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>📊 Состав позиции при текущей цене</h2>
+  <div class="bar-container">
+    <div class="bar-bg">
+      <div class="bar-a" id="barA"></div>
+      <div class="bar-b" id="barB"></div>
+    </div>
+    <div class="bar-labels">
+      <span id="barLabelA">ETH</span>
+      <span id="barLabelB">USDC</span>
+    </div>
+  </div>
+  <div class="results-grid" style="margin-top: 16px;">
+    <div class="result-box">
+      <div class="label" id="resTokenALabel">ETH в позиции</div>
+      <div class="value" id="resTokenA">—</div>
+      <div class="sub" id="resTokenAusd">—</div>
+    </div>
+    <div class="result-box">
+      <div class="label" id="resTokenBLabel">USDC в позиции</div>
+      <div class="value" id="resTokenB">—</div>
+      <div class="sub" id="resTokenBusd">—</div>
+    </div>
+    <div class="result-box">
+      <div class="label">💰 Стоимость позиции</div>
+      <div class="value" id="resTotal">—</div>
+      <div class="sub" id="resTotalChange">—</div>
+    </div>
+    <div class="result-box">
+      <div class="label">📉 Impermanent Loss</div>
+      <div class="value" id="resIL">—</div>
+      <div class="sub" id="resILusd">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>🔻🔺 Сценарии на границах</h2>
+  <div class="scenario">
+    <div class="scenario-box">
+      <div class="title">🔻 Нижняя граница</div>
+      <div class="val negative" id="scenLowPrice">—</div>
+      <div class="detail" id="scenLowTokens">—</div>
+      <div class="detail" id="scenLowValue">—</div>
+      <div class="detail" id="scenLowIL">—</div>
+    </div>
+    <div class="scenario-box">
+      <div class="title">📍 Цена входа</div>
+      <div class="val neutral" id="scenEntryPrice">—</div>
+      <div class="detail" id="scenEntryTokens">—</div>
+      <div class="detail" id="scenEntryValue">—</div>
+      <div class="detail" id="scenEntryIL">IL: 0%</div>
+    </div>
+    <div class="scenario-box">
+      <div class="title">🔺 Верхняя граница</div>
+      <div class="val positive" id="scenHighPrice">—</div>
+      <div class="detail" id="scenHighTokens">—</div>
+      <div class="detail" id="scenHighValue">—</div>
+      <div class="detail" id="scenHighIL">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>💸 Комиссии для покрытия IL</h2>
+  <div class="results-grid">
+    <div class="result-box">
+      <div class="label">🔻 Если цена → нижняя</div>
+      <div class="value warning" id="feeLow">—</div>
+      <div class="sub" id="feeLowDetail">—</div>
+    </div>
+    <div class="result-box">
+      <div class="label">🔺 Если цена → верхняя</div>
+      <div class="value" id="feeHigh">—</div>
+      <div class="sub" id="feeHighDetail">—</div>
+    </div>
+    <div class="result-box full">
+      <div class="label">📉 Для покрытия IL при текущей цене</div>
+      <div class="value warning" id="feeNow">—</div>
+      <div class="sub" id="feeNowDetail">—</div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>ℹ️ Как это работает</h2>
+  <div class="info-text">
+    <strong>Concentrated Liquidity</strong> — вы предоставляете ликвидность в определённом ценовом диапазоне.<br><br>
+    • Когда цена <strong>падает к нижней границе</strong> — вся позиция конвертируется в токен A<br>
+    • Когда цена <strong>растёт к верхней границе</strong> — вся позиция конвертируется в токен B<br>
+    • Для пар <strong>волатильный + волатильный</strong> — двигайте оба слайдера цен<br>
+    • <strong>Impermanent Loss</strong> — разница между «просто держать» и «быть в пуле»<br>
+    • <strong>Комиссии</strong> нужны чтобы компенсировать IL и заработать сверху
+  </div>
+</div>
+
+<script>
+let mode = 'stable';
+
+function setMode(m) {
+  mode = m;
+  document.getElementById('modeStable').classList.toggle('active', m === 'stable');
+  document.getElementById('modeVolatile').classList.toggle('active', m === 'volatile');
+  document.getElementById('priceBfield').classList.toggle('hidden', m === 'stable');
+  document.getElementById('sliderBcontainer').classList.toggle('hidden', m === 'stable');
+  if (m === 'stable') {
+    document.getElementById('tokenB').value = 'USDC';
+  } else {
+    const tb = document.getElementById('tokenB').value;
+    if (tb === 'USDC' || tb === 'USDT') document.getElementById('tokenB').value = 'BTC';
+  }
+  calcFromAmounts();
+}
+
+// === CL MATH ===
+
+// Derive implied pool price from token amounts + range
+// Solves: x/y = (1/√P - 1/√Pb) / (√P - √Pa) via quadratic in u=√P
+// Returns price in pool terms (ratio A/B for volatile, USD for stable)
+function derivePoolPrice(x, y, Pa, Pb) {
+  const sqPa = Math.sqrt(Pa);
+  const sqPb = Math.sqrt(Pb);
+  if (x <= 0 && y <= 0) return Math.sqrt(Pa * Pb);
+  if (x <= 0) return Pb;  // all token B → price ≥ Pb
+  if (y <= 0) return Pa;  // all token A → price ≤ Pa
+  // Quadratic: x*u² + (y/√Pb - x*√Pa)*u - y = 0
+  const a = x;
+  const b = y / sqPb - x * sqPa;
+  const c = -y;
+  const disc = b * b - 4 * a * c;
+  if (disc < 0) return Math.sqrt(Pa * Pb);
+  const u = (-b + Math.sqrt(disc)) / (2 * a);
+  return Math.max(Pa, Math.min(Pb, u * u));
+}
+
+// Compute L from amounts at known price
+function getLiquidity(x, y, P, Pa, Pb) {
+  const sqP = Math.sqrt(Math.max(Pa, Math.min(P, Pb)));
+  const sqPa = Math.sqrt(Pa);
+  const sqPb = Math.sqrt(Pb);
+  if (P <= Pa) {
+    const d = 1/sqPa - 1/sqPb;
+    return d > 0 ? x / d : 0;
+  }
+  if (P >= Pb) {
+    const d = sqPb - sqPa;
+    return d > 0 ? y / d : 0;
+  }
+  // Both tokens present — compute L from each, take consistent value
+  const Lx = x / (1/sqP - 1/sqPb);
+  const Ly = y / (sqP - sqPa);
+  if (x === 0) return Ly;
+  if (y === 0) return Lx;
+  return (Lx + Ly) / 2;
+}
+
+// Get amounts from L at price P
+function getAmounts(L, P, Pa, Pb) {
+  const sqP = Math.sqrt(Math.max(Pa, Math.min(P, Pb)));
+  const sqPa = Math.sqrt(Pa);
+  const sqPb = Math.sqrt(Pb);
+  let x = 0, y = 0;
+  if (P <= Pa) {
+    x = L * (1/sqPa - 1/sqPb);
+  } else if (P >= Pb) {
+    y = L * (sqPb - sqPa);
+  } else {
+    x = L * (1/sqP - 1/sqPb);
+    y = L * (sqP - sqPa);
+  }
+  return { x: Math.max(0, x), y: Math.max(0, y) };
+}
+
+// === FORMATTING ===
+function fmt(n, d=2) {
+  if (isNaN(n) || !isFinite(n)) return '—';
+  return n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function fmtUsd(n) { return isNaN(n)||!isFinite(n) ? '—' : '$'+fmt(n); }
+function fmtPct(n) { return isNaN(n)||!isFinite(n) ? '—' : (n>=0?'+':'')+fmt(n*100)+'%'; }
+function fmtToken(n, s) {
+  if (isNaN(n)||!isFinite(n)) return '—';
+  return (n>1000?fmt(n,2):n>1?fmt(n,4):fmt(n,6))+' '+s;
+}
+
+// === MAIN LOGIC ===
+// Called when user changes deposit manually
+function onDepositChange() {
+  const dep = parseFloat(document.getElementById('deposit').value) || 0;
+  const x = parseFloat(document.getElementById('amountA').value) || 0;
+  const y = parseFloat(document.getElementById('amountB').value) || 0;
+  const pBusd = mode === 'stable' ? 1 : (parseFloat(document.getElementById('priceBentry').value) || 1);
+
+  // Simple price: (deposit - amountB * pBusd) / amountA
+  let priceA = 0;
+  if (x > 0) priceA = (dep - y * pBusd) / x;
+  document.getElementById('entryPrice').value = priceA > 0 ? priceA.toFixed(2) : '0';
+
+  updateRatio();
+  syncSliderToEntry();
+  calc();
+}
+
+// Called when user changes token amounts or range
+function calcFromAmounts() {
+  const x = parseFloat(document.getElementById('amountA').value) || 0;
+  const y = parseFloat(document.getElementById('amountB').value) || 0;
+  const Pa = parseFloat(document.getElementById('priceLow').value) || 0.01;
+  const Pb = parseFloat(document.getElementById('priceHigh').value) || 10000;
+  if (Pa >= Pb) return;
+
+  const pBusd = mode === 'stable' ? 1 : (parseFloat(document.getElementById('priceBentry').value) || 1);
+
+  // Derive entry price from CL math (quadratic) — always inside [Pa, Pb]
+  const impliedPriceA = derivePoolPrice(x, y, Pa, Pb);
+
+  document.getElementById('entryPrice').value = impliedPriceA > 0 ? impliedPriceA.toFixed(2) : '0';
+  const deposit = x * impliedPriceA + y * pBusd;
+  document.getElementById('deposit').value = deposit.toFixed(2);
+
+  updateRatio();
+  syncSliderToEntry();
+  calc();
+}
+
+function updateRatio() {
+  const x = parseFloat(document.getElementById('amountA').value) || 0;
+  const y = parseFloat(document.getElementById('amountB').value) || 0;
+  const priceA = parseFloat(document.getElementById('entryPrice').value) || 0;
+  const pBusd = mode === 'stable' ? 1 : (parseFloat(document.getElementById('priceBentry').value) || 1);
+  const tA = document.getElementById('tokenA').value || 'A';
+  const tB = document.getElementById('tokenB').value || 'B';
+  const valA = x * priceA, valB = y * pBusd;
+  const total = valA + valB;
+  if (total > 0) {
+    document.getElementById('entryRatio').textContent =
+      (valA/total*100).toFixed(0)+'% '+tA+' / '+(valB/total*100).toFixed(0)+'% '+tB;
+  } else {
+    document.getElementById('entryRatio').textContent = '—';
+  }
+  document.getElementById('tokenBName2').textContent = tB;
+}
+
+function onSlider() {
+  document.getElementById('currentPriceDisplay').textContent =
+    fmt(parseFloat(document.getElementById('priceSlider').value), 0);
+  if (mode === 'volatile') {
+    document.getElementById('currentPriceBDisplay').textContent =
+      fmt(parseFloat(document.getElementById('priceBSlider').value), 0);
+  }
+  calc();
+}
+
+function calc() {
+  const tokenA = document.getElementById('tokenA').value || 'A';
+  const tokenB = document.getElementById('tokenB').value || 'B';
+  const deposit = parseFloat(document.getElementById('deposit').value) || 0;
+  const entryPrice = parseFloat(document.getElementById('entryPrice').value) || 0;
+  const Pa = parseFloat(document.getElementById('priceLow').value) || 0.01;
+  const Pb = parseFloat(document.getElementById('priceHigh').value) || 10000;
+  const feeRate = parseFloat(document.getElementById('feeRate').value) || 0;
+  const amtA = parseFloat(document.getElementById('amountA').value) || 0;
+  const amtB = parseFloat(document.getElementById('amountB').value) || 0;
+
+  const pBusd = mode === 'stable' ? 1 : (parseFloat(document.getElementById('priceBentry').value) || 1);
+  const pBnow = mode === 'stable' ? 1 : (parseFloat(document.getElementById('priceBSlider').value) || pBusd);
+
+  // Update labels
+  document.getElementById('tokenAName').textContent = tokenA;
+  document.getElementById('resTokenALabel').textContent = tokenA + ' в позиции';
+  document.getElementById('resTokenBLabel').textContent = tokenB + ' в позиции';
+  document.getElementById('barLabelA').textContent = tokenA;
+  document.getElementById('barLabelB').textContent = tokenB;
+
+  // Slider A range
+  const sMin = Math.max(0.01, Pa * 0.5), sMax = Pb * 1.5;
+  const sl = document.getElementById('priceSlider');
+  sl.min = sMin; sl.max = sMax;
+  if (parseFloat(sl.value) < sMin) sl.value = sMin;
+  if (parseFloat(sl.value) > sMax) sl.value = sMax;
+  document.getElementById('sliderMin').textContent = '$'+fmt(sMin,0);
+  document.getElementById('sliderMax').textContent = '$'+fmt(sMax,0);
+  document.getElementById('currentPriceDisplay').textContent = fmt(parseFloat(sl.value),0);
+
+  // Slider B (volatile)
+  if (mode === 'volatile') {
+    const bMin = Math.max(0.01, pBusd*0.3), bMax = pBusd*2;
+    const slB = document.getElementById('priceBSlider');
+    slB.min = bMin; slB.max = bMax;
+    if (parseFloat(slB.value) < bMin) slB.value = bMin;
+    if (parseFloat(slB.value) > bMax) slB.value = bMax;
+    document.getElementById('sliderBMin').textContent = '$'+fmt(bMin,0);
+    document.getElementById('sliderBMax').textContent = '$'+fmt(bMax,0);
+    document.getElementById('currentPriceBDisplay').textContent = fmt(parseFloat(slB.value),0);
+  }
+
+  const curPriceA = parseFloat(sl.value);
+
+  if (Pa >= Pb || deposit <= 0 || entryPrice <= 0) return;
+
+  // Compute L separately from each token to handle arbitrary user inputs
+  const sqEntry = Math.sqrt(Math.max(Pa, Math.min(entryPrice, Pb)));
+  const sqPa = Math.sqrt(Pa);
+  const sqPb = Math.sqrt(Pb);
+  
+  let L;
+  if (entryPrice <= Pa) {
+    const d = 1/sqPa - 1/sqPb;
+    L = d > 0 ? amtA / d : 0;
+  } else if (entryPrice >= Pb) {
+    const d = sqPb - sqPa;
+    L = d > 0 ? amtB / d : 0;
+  } else {
+    // Compute L from each token independently
+    const dxA = 1/sqEntry - 1/sqPb;
+    const dyB = sqEntry - sqPa;
+    const La = dxA > 0 ? amtA / dxA : 0;
+    const Lb = dyB > 0 ? amtB / dyB : 0;
+    // Use the total-value-weighted L so that at entry price, value = deposit
+    const totalFromA = La > 0 ? La * dxA * entryPrice + La * dyB : 0;
+    const totalFromB = Lb > 0 ? Lb * dxA * entryPrice + Lb * dyB : 0;
+    // Scale L so that getAmounts at entryPrice gives correct total value = deposit
+    if (La > 0 && Lb > 0) {
+      L = deposit / (dxA * entryPrice + dyB);
+    } else {
+      L = La || Lb;
+    }
+  }
+  if (L <= 0) return;
+
+  // Current amounts at slider price
+  const cur = getAmounts(L, curPriceA, Pa, Pb);
+  const curValA = cur.x * curPriceA;
+  const curValB = cur.y * pBnow;
+  const curTotal = curValA + curValB;
+
+  // HODL: just hold original tokens at their entry amounts
+  // amtA bought at entryPrice, amtB is stablecoin (or valued at pBnow)
+  const hodl = amtA * curPriceA + amtB * pBnow;
+  
+  // Verify: at entry price, LP value should equal deposit
+  // (this is ensured by L = deposit / (dxA * entryPrice + dyB))
+
+  // IL = (LP - HODL) / HODL
+  const il = curTotal - hodl;
+  const ilPct = hodl > 0 ? il / hodl : 0;
+
+  // Display
+  document.getElementById('resTokenA').textContent = fmtToken(cur.x, tokenA);
+  document.getElementById('resTokenAusd').textContent = fmtUsd(curValA);
+  document.getElementById('resTokenB').textContent = fmtToken(cur.y, tokenB);
+  document.getElementById('resTokenBusd').textContent = fmtUsd(curValB);
+  document.getElementById('resTotal').textContent = fmtUsd(curTotal);
+
+  const chg = curTotal - deposit, chgPct = deposit>0?chg/deposit:0;
+  const chgEl = document.getElementById('resTotalChange');
+  chgEl.textContent = (chg>=0?'+':'')+fmtUsd(chg)+' ('+fmtPct(chgPct)+')';
+  chgEl.className = 'sub '+(chg>=0?'positive':'negative');
+
+  const ilEl = document.getElementById('resIL');
+  ilEl.textContent = fmtPct(ilPct);
+  ilEl.className = 'value '+(ilPct < -0.001?'negative':'positive');
+  document.getElementById('resILusd').textContent = fmtUsd(il);
+
+  // Composition bar
+  const tot = curValA+curValB;
+  const pA = tot>0?(curValA/tot*100):50, pB = 100-pA;
+  document.getElementById('barA').style.width = pA+'%';
+  document.getElementById('barA').textContent = pA>10?fmt(pA,0)+'%':'';
+  document.getElementById('barB').style.width = pB+'%';
+  document.getElementById('barB').textContent = pB>10?fmt(pB,0)+'%':'';
+
+  // === SCENARIOS ===
+  function scenario(priceA) {
+    const a = getAmounts(L, priceA, Pa, Pb);
+    const val = a.x * priceA + a.y * pBnow;
+    const h = amtA * priceA + amtB * pBnow;
+    const ilp = h>0?(val-h)/h:0;
+    return { amts: a, val, hodl: h, il: val-h, ilPct: ilp };
+  }
+
+  // Lower bound
+  const lo = scenario(Pa);
+  document.getElementById('scenLowPrice').textContent = fmtUsd(Pa);
+  document.getElementById('scenLowTokens').textContent = fmtToken(lo.amts.x,tokenA)+' / '+fmtToken(lo.amts.y,tokenB);
+  document.getElementById('scenLowValue').textContent = 'Стоимость: '+fmtUsd(lo.val);
+  document.getElementById('scenLowIL').textContent = 'IL: '+fmtPct(lo.ilPct)+' ('+fmtUsd(lo.il)+')';
+
+  // Entry
+  document.getElementById('scenEntryPrice').textContent = fmtUsd(entryPrice);
+  document.getElementById('scenEntryTokens').textContent = fmtToken(amtA,tokenA)+' / '+fmtToken(amtB,tokenB);
+  document.getElementById('scenEntryValue').textContent = 'Стоимость: '+fmtUsd(deposit);
+
+  // Upper bound
+  const hi = scenario(Pb);
+  document.getElementById('scenHighPrice').textContent = fmtUsd(Pb);
+  document.getElementById('scenHighTokens').textContent = fmtToken(hi.amts.x,tokenA)+' / '+fmtToken(hi.amts.y,tokenB);
+  document.getElementById('scenHighValue').textContent = 'Стоимость: '+fmtUsd(hi.val);
+  document.getElementById('scenHighIL').textContent = 'IL: '+fmtPct(hi.ilPct)+' ('+fmtUsd(hi.il)+')';
+
+  // === FEES ===
+  const absLo = Math.abs(lo.il), absHi = Math.abs(hi.il), absNow = Math.abs(il);
+
+  document.getElementById('feeLow').textContent = fmtUsd(absLo);
+  document.getElementById('feeLowDetail').textContent = feeRate>0
+    ? 'Нужно '+fmtUsd(absLo/(feeRate/100))+' объёма торгов' : 'Укажите комиссию пула';
+
+  document.getElementById('feeHigh').textContent = fmtUsd(absHi);
+  document.getElementById('feeHigh').className = 'value '+(absHi<1?'positive':'warning');
+  document.getElementById('feeHighDetail').textContent = feeRate>0
+    ? 'Нужно '+fmtUsd(absHi/(feeRate/100))+' объёма торгов' : 'Укажите комиссию пула';
+
+  document.getElementById('feeNow').textContent = fmtUsd(absNow);
+  document.getElementById('feeNowDetail').textContent = feeRate>0
+    ? 'Нужно '+fmtUsd(absNow/(feeRate/100))+' объёма торгов' : 'Укажите комиссию пула';
+}
+
+// Set slider to entry price whenever inputs change
+function syncSliderToEntry() {
+  const ep = parseFloat(document.getElementById('entryPrice').value) || 0;
+  if (ep > 0) {
+    document.getElementById('priceSlider').value = ep;
+  }
+}
+
+// Init
+calcFromAmounts();
+syncSliderToEntry();
+onSlider();
+</script>
+</body>
+</html>
